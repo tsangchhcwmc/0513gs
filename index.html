@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>節約能源小遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-bounce-slow {
+            animation: bounce-slow 2s infinite;
+        }
+        .option-card:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="bg-blue-50 min-h-screen flex items-center justify-center font-sans p-4">
+
+    <!-- 遊戲主容器 -->
+    <div id="game-container" class="bg-white rounded-3xl shadow-xl p-8 max-w-2xl w-full text-center relative overflow-hidden">
+        
+        <!-- 遊戲進行中介面 -->
+        <div id="quiz-view">
+            <div class="flex justify-between items-center mb-6">
+                <span id="progress-text" class="text-blue-500 font-bold text-lg">第 1 / 5 題</span>
+                <div class="w-32 h-3 bg-blue-100 rounded-full">
+                    <div id="progress-bar" class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width: 20%"></div>
+                </div>
+            </div>
+
+            <h1 id="question-text" class="text-3xl md:text-4xl font-bold text-blue-600 mb-8 min-h-[80px]">
+                載入中...
+            </h1>
+
+            <div class="mb-8 flex justify-center">
+                <div class="w-48 h-48 bg-yellow-100 rounded-full flex items-center justify-center border-4 border-yellow-400">
+                    <span id="q-emoji" class="text-8xl animate-pulse">💡</span>
+                </div>
+            </div>
+
+            <div id="options-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+            <div id="feedback" class="mt-8 text-2xl font-bold h-12"></div>
+        </div>
+
+        <!-- 結束總結介面 (預設隱藏) -->
+        <div id="summary-view" class="hidden">
+            <div class="text-6xl mb-4">🏆</div>
+            <h1 class="text-3xl font-bold text-blue-600 mb-6">太棒了！挑戰完成！</h1>
+            <p class="text-xl text-gray-600 mb-6">讓我們記住節約用電的方法：</p>
+            
+            <div id="results-list" class="text-left space-y-4 mb-8">
+                <!-- 由 JS 動態插入正確答案 -->
+            </div>
+
+            <button onclick="restartGame()" class="bg-blue-500 text-white px-10 py-4 rounded-full text-2xl font-bold shadow-lg hover:bg-blue-600 transition-colors w-full">
+                再玩一次
+            </button>
+        </div>
+    </div>
+
+    <!-- 成功畫面彈窗 (每題答對時顯示) -->
+    <div id="success-modal" class="fixed inset-0 bg-black bg-opacity-70 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl p-10 text-center max-w-sm w-full animate-bounce-slow">
+            <div class="text-8xl mb-4">⭐</div>
+            <h2 class="text-4xl font-bold text-pink-500 mb-4">你好棒！</h2>
+            <p class="text-2xl text-gray-600 mb-6">答對了！</p>
+            <button id="next-btn" onclick="handleNextStep()" class="bg-blue-500 text-white px-8 py-3 rounded-full text-xl font-bold shadow-lg hover:bg-blue-600">
+                下一題
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            {
+                q: "離開房間時，應該要做什麼？",
+                emoji: "💡",
+                options: [
+                    { id: 'a', text: "節約用水", icon: "💧" },
+                    { id: 'b', text: "節約用電", icon: "💡", correct: true },
+                    { id: 'c', text: "節約用火", icon: "🔥" }
+                ],
+                hint: "離開房間要關燈喔！"
+            },
+            {
+                q: "天氣不算太熱時，應該開什麼比較省電？",
+                emoji: "🎐",
+                options: [
+                    { id: 'a', text: "開電風扇", icon: "🌀", correct: true },
+                    { id: 'b', text: "開冷氣機", icon: "❄️" },
+                    { id: 'c', text: "開暖氣機", icon: "☀️" }
+                ],
+                hint: "風扇比冷氣更省電喔！"
+            },
+            {
+                q: "白天光線充足時，我們應該？",
+                emoji: "☀️",
+                options: [
+                    { id: 'a', text: "打開所有燈", icon: "🏮" },
+                    { id: 'b', text: "拉上厚窗簾", icon: "🌑" },
+                    { id: 'c', text: "利用自然光", icon: "🪟", correct: true }
+                ],
+                hint: "太陽公公的光不用錢喔！"
+            },
+            {
+                q: "看完電視後，應該要做什麼？",
+                emoji: "📺",
+                options: [
+                    { id: 'a', text: "一直開著它", icon: "🔛" },
+                    { id: 'b', text: "關掉電源", icon: "📴", correct: true },
+                    { id: 'c', text: "換個頻道", icon: "🔄" }
+                ],
+                hint: "不看電視就要關掉它！"
+            },
+            {
+                q: "夏天開冷氣時，要記得做什麼？",
+                emoji: "🏠",
+                options: [
+                    { id: 'a', text: "打開窗戶", icon: "🖼️" },
+                    { id: 'b', text: "打開大門", icon: "🚪" },
+                    { id: 'c', text: "關好門窗", icon: "🔒", correct: true }
+                ],
+                hint: "關好門窗，冷氣才不會跑掉！"
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-HK';
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function loadQuestion() {
+            document.getElementById('quiz-view').classList.remove('hidden');
+            document.getElementById('summary-view').classList.add('hidden');
+
+            const qData = questions[currentQuestionIndex];
+            document.getElementById('question-text').innerText = qData.q;
+            document.getElementById('q-emoji').innerText = qData.emoji;
+            document.getElementById('progress-text').innerText = `第 ${currentQuestionIndex + 1} / ${questions.length} 題`;
+            document.getElementById('progress-bar').style.width = `${((currentQuestionIndex + 1) / questions.length) * 100}%`;
+            document.getElementById('feedback').innerHTML = "";
+
+            const optionsGrid = document.getElementById('options-grid');
+            optionsGrid.innerHTML = "";
+
+            qData.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "option-card bg-white border-4 border-blue-200 rounded-2xl p-4 hover:border-blue-400 transition-all flex flex-col items-center";
+                btn.onclick = () => checkAnswer(opt);
+                btn.innerHTML = `
+                    <span class="text-5xl mb-2">${opt.icon}</span>
+                    <span class="text-xl font-bold">${opt.text}</span>
+                `;
+                optionsGrid.appendChild(btn);
+            });
+
+            const optionTexts = qData.options.map((o, i) => `${String.fromCharCode(65+i)}、${o.text}`).join('，');
+            speak(`${qData.q}。選項有：${optionTexts}。`);
+        }
+
+        function checkAnswer(selectedOpt) {
+            if (selectedOpt.correct) {
+                document.getElementById('feedback').innerHTML = "<span class='text-green-500'>太棒了！答對囉！</span>";
+                speak("太棒了！答對囉！你做得很好！");
+                showSuccessModal();
+            } else {
+                document.getElementById('feedback').innerHTML = "<span class='text-red-400'>再試試看喔！</span>";
+                speak("不對喔，再試試看。" + questions[currentQuestionIndex].hint);
+                
+                const container = document.getElementById('game-container');
+                container.classList.add('translate-x-1');
+                setTimeout(() => container.classList.remove('translate-x-1'), 100);
+            }
+        }
+
+        function showSuccessModal() {
+            const modal = document.getElementById('success-modal');
+            setTimeout(() => {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }, 500);
+        }
+
+        function handleNextStep() {
+            document.getElementById('success-modal').classList.add('hidden');
+            document.getElementById('success-modal').classList.remove('flex');
+
+            if (currentQuestionIndex === questions.length - 1) {
+                showFinalSummary();
+            } else {
+                currentQuestionIndex++;
+                loadQuestion();
+            }
+        }
+
+        function showFinalSummary() {
+            document.getElementById('quiz-view').classList.add('hidden');
+            document.getElementById('summary-view').classList.remove('hidden');
+            
+            const resultsList = document.getElementById('results-list');
+            resultsList.innerHTML = "";
+
+            questions.forEach((q, index) => {
+                const correctOpt = q.options.find(o => o.correct);
+                const item = document.createElement('div');
+                item.className = "flex items-center bg-blue-50 p-4 rounded-xl border border-blue-100";
+                item.innerHTML = `
+                    <span class="text-3xl mr-4">${correctOpt.icon}</span>
+                    <div>
+                        <p class="text-sm text-gray-500">問題 ${index + 1}</p>
+                        <p class="text-lg font-bold text-gray-800">${correctOpt.text}</p>
+                    </div>
+                `;
+                resultsList.appendChild(item);
+            });
+
+            speak("恭喜你完成所有題目！我們來複習一下正確答案。記得要節約用電喔！");
+        }
+
+        function restartGame() {
+            currentQuestionIndex = 0;
+            loadQuestion();
+        }
+
+        window.onload = loadQuestion;
+    </script>
+</body>
+</html>
